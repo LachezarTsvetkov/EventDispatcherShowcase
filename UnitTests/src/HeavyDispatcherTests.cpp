@@ -44,7 +44,19 @@ TEST_F(DispatcherDeathTest, EmptyFunctionRejection)
 
 	EXPECT_DEATH({
 		dispatcher.DispatchEvent<WindowClosedEvent>(emptyFunc);
-		}, "Cannot dispatch to an empty std::function!");
+		}, "Cannot dispatch to an empty callable!");
+}
+
+TEST_F(DispatcherDeathTest, NullFunctionPointerRejection)
+{
+	WindowClosedEvent e;
+	EventDispatcher dispatcher(e);
+
+	bool (*nullHandler)(WindowClosedEvent&) = nullptr;
+
+	EXPECT_DEATH({
+		dispatcher.DispatchEvent<WindowClosedEvent>(nullHandler);
+		}, "Cannot dispatch to an empty callable!");
 }
 
 

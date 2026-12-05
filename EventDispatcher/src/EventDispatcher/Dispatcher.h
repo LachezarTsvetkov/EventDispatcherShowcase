@@ -3,6 +3,26 @@
 #include "Events/Event.h"
 #include "Memory/EventAllocator.h"
 
+namespace Detail
+{
+	template<typename>
+	inline constexpr bool IsStdFunction = false;
+
+	template<typename Signature>
+	inline constexpr bool IsStdFunction<std::function<Signature>> = true;
+
+	// Returns true only for callables that are able to be "empty": function pointers and std::function.
+	template<typename F>
+	constexpr bool IsNullCallable(const F& func)
+	{
+		using Decayed = std::decay_t<F>;
+		if constexpr (std::is_pointer_v<Decayed> || IsStdFunction<Decayed>)
+			return func == nullptr;
+		else
+			return false;
+	}
+}
+
 class EventDispatcher
 {
 	template<typename T>
@@ -13,7 +33,7 @@ public:
 	template<typename T>
 	bool DispatchEvent(EventFn<T> func)
 	{
-		assert(func && "Cannot dispatch to an empty std::function!");
+		assert(!Detail::IsNullCallable(func) && "Cannot dispatch to an empty callable!");
 		if (m_Event.Handled) return false;
 
 		if (m_Event.GetEventType() == T::GetStaticType())
