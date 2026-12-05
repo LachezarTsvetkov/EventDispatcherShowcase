@@ -60,7 +60,7 @@ project "EventDispatcher"
 
 	filter "configurations:Release"
 		defines "ED_RELEASE"
-		symbols "Off"
+		symbols "On"
 		buildoptions { "/utf-8" }
 		optimize "Speed"
 
@@ -94,9 +94,10 @@ project "SandboxApp"
 	filter "configurations:Development"
 		defines "ED_DEVELOPMENT"
 		symbols "On"
+		optimize "Speed"
 	filter "configurations:Release"
 		defines "ED_RELEASE"
-		symbols "Off"
+		symbols "On"
 		optimize "Speed"
 
 project "UnitTests"
@@ -141,10 +142,11 @@ project "UnitTests"
 	filter "configurations:Development"
 		defines "ED_DEVELOPMENT"
 		symbols "On"
+		optimize "Speed"
 		buildoptions { "/utf-8" }
 	filter "configurations:Release"
 		defines "ED_RELEASE"
-		symbols "Off"
+		symbols "On"
 		optimize "Speed"
 
 
@@ -175,7 +177,8 @@ files
 	filter "configurations:Development"
 		defines "GTEST_DEVELOPMENT"
 		symbols "On"
+		optimize "Speed"
 	filter "configurations:Release"
 		defines "GTEST_RELEASE"
-		symbols "Off"
+		symbols "On"
 		optimize "Speed"
