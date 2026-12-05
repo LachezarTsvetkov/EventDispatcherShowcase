@@ -8,6 +8,10 @@ workspace "EventDispatcher"
 		"Release"
 	}
 
+	-- Conformance mode (/permissive-) makes MSVC follow the standard strictly and enables two-phase name lookup, 
+	-- so template bodies are checked when they are defined, not only when instantiated.
+	conformancemode "On"
+
 outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
 
 -- Include directories relative to the root folder:
@@ -56,7 +60,7 @@ project "EventDispatcher"
 
 	filter "configurations:Release"
 		defines "ED_RELEASE"
-		symbols "Off"
+		symbols "On"
 		buildoptions { "/utf-8" }
 		optimize "Speed"
 
@@ -90,9 +94,10 @@ project "SandboxApp"
 	filter "configurations:Development"
 		defines "ED_DEVELOPMENT"
 		symbols "On"
+		optimize "Speed"
 	filter "configurations:Release"
 		defines "ED_RELEASE"
-		symbols "Off"
+		symbols "On"
 		optimize "Speed"
 
 project "UnitTests"
@@ -137,10 +142,11 @@ project "UnitTests"
 	filter "configurations:Development"
 		defines "ED_DEVELOPMENT"
 		symbols "On"
+		optimize "Speed"
 		buildoptions { "/utf-8" }
 	filter "configurations:Release"
 		defines "ED_RELEASE"
-		symbols "Off"
+		symbols "On"
 		optimize "Speed"
 
 
@@ -171,7 +177,8 @@ files
 	filter "configurations:Development"
 		defines "GTEST_DEVELOPMENT"
 		symbols "On"
+		optimize "Speed"
 	filter "configurations:Release"
 		defines "GTEST_RELEASE"
-		symbols "Off"
+		symbols "On"
 		optimize "Speed"
