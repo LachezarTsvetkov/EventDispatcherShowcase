@@ -8,6 +8,10 @@ workspace "EventDispatcher"
 		"Release"
 	}
 
+	-- Conformance mode (/permissive-) makes MSVC follow the standard strictly and enables two-phase name lookup, 
+	-- so template bodies are checked when they are defined, not only when instantiated.
+	conformancemode "On"
+
 outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
 
 -- Include directories relative to the root folder:
