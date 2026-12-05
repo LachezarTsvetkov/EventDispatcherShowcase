@@ -1,8 +1,6 @@
 #include "edpch.h"
 #include "Application.h"
 
-#define BIND_EVENT_FN(fn) std::bind(&fn, this, std::placeholders::_1) //We need to use `std::bind` so the Event APIs later know exactly to which object the `this` pointer points to (aka the Application instance)
-
 Application::Application() 
 {
 	isRunning = true;
@@ -53,15 +51,15 @@ void Application::OnEvent(Event& e)
 	EventDispatcher dispatcher(e);
 
 	// We bind the function address, the 'this' instance, and a placeholder for the event argument
-	dispatcher.DispatchEvent<WindowClosedEvent>(BIND_EVENT_FN(Application::OnWindowClosed));
-	dispatcher.DispatchEvent<WindowResizedEvent>(BIND_EVENT_FN(Application::OnWindowResized));
-	dispatcher.DispatchEvent<MouseMovedEvent>(BIND_EVENT_FN(Application::OnMouseMoved));
-	dispatcher.DispatchEvent<MouseButtonClickedEvent>(BIND_EVENT_FN(Application::OnMouseClicked));
-	dispatcher.DispatchEvent<MouseButtonPressedEvent>(BIND_EVENT_FN(Application::OnMousePressed));
-	dispatcher.DispatchEvent<MouseButtonReleasedEvent>(BIND_EVENT_FN(Application::OnMouseReleased));
-	dispatcher.DispatchEvent<MouseScrolledEvent>(BIND_EVENT_FN(Application::OnMouseScrolled));
-	dispatcher.DispatchEvent<KeyPressedEvent>(BIND_EVENT_FN(Application::OnKeyPressed));
-	dispatcher.DispatchEvent<KeyReleasedEvent>(BIND_EVENT_FN(Application::OnKeyReleased));
+	dispatcher.DispatchEvent<WindowClosedEvent>([this](auto& e) { return OnWindowClosed(e); });
+	dispatcher.DispatchEvent<WindowResizedEvent>([this](auto& e) { return OnWindowResized(e); });
+	dispatcher.DispatchEvent<MouseMovedEvent>([this](auto& e) { return OnMouseMoved(e); });
+	dispatcher.DispatchEvent<MouseButtonClickedEvent>([this](auto& e) { return OnMouseClicked(e); });
+	dispatcher.DispatchEvent<MouseButtonPressedEvent>([this](auto& e) { return OnMousePressed(e); });
+	dispatcher.DispatchEvent<MouseButtonReleasedEvent>([this](auto& e) { return OnMouseReleased(e); });
+	dispatcher.DispatchEvent<MouseScrolledEvent>([this](auto& e) { return OnMouseScrolled(e); });
+	dispatcher.DispatchEvent<KeyPressedEvent>([this](auto& e) { return OnKeyPressed(e); });
+	dispatcher.DispatchEvent<KeyReleasedEvent>([this](auto& e) { return OnKeyReleased(e); });
 }
 
 bool Application::OnWindowClosed(WindowClosedEvent& e)

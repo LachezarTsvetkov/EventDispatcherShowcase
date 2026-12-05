@@ -2,8 +2,7 @@
 #include "EventDispatcher/Dispatcher.h"
 #include "EventDispatcher/Events/WindowEvent.h"
 #include "EventDispatcher/Events/MouseEvent.h"
-
-#define BIND_EVENT_FN(fn) std::bind(&fn, this, std::placeholders::_1)
+#include "MemoryProfiler.h"
 
 class AdvancedDispatcherTest : public testing::Test
 {
@@ -26,8 +25,8 @@ TEST_F(AdvancedDispatcherTest, EventGhostingPrevention)
 	WindowClosedEvent e;
 	EventDispatcher dispatcher(e);
 
-	dispatcher.DispatchEvent<WindowClosedEvent>(BIND_EVENT_FN(AdvancedDispatcherTest::HandlerOne));
-	dispatcher.DispatchEvent<WindowClosedEvent>(BIND_EVENT_FN(AdvancedDispatcherTest::HandlerTwo));
+	dispatcher.DispatchEvent<WindowClosedEvent>([this](auto& e) { return HandlerOne(e); });
+	dispatcher.DispatchEvent<WindowClosedEvent>([this](auto& e) { return HandlerTwo(e); });
 
 	EXPECT_EQ(callCount, 1);
 	EXPECT_TRUE(e.Handled);
@@ -57,6 +56,29 @@ TEST_F(DispatcherDeathTest, NullFunctionPointerRejection)
 	EXPECT_DEATH({
 		dispatcher.DispatchEvent<WindowClosedEvent>(nullHandler);
 		}, "Cannot dispatch to an empty callable!");
+}
+
+TEST_F(AdvancedDispatcherTest, LargeCaptureDispatchDoesNotAllocate)
+{
+	// 128 bytes of captured state - larger than the small-buffer storage of any std::function implementation.
+	struct Payload { std::array<uint64_t, 16> Data{}; };
+	Payload payload;
+	payload.Data[0] = 1;
+
+	WindowClosedEvent e;
+	EventDispatcher dispatcher(e);
+
+	const uint32_t allocationsBefore = s_Metrics.TotalAllocated;
+
+	dispatcher.DispatchEvent<WindowClosedEvent>([this, payload](WindowClosedEvent&) {
+		callCount += static_cast<int>(payload.Data[0]);
+		return true;
+		});
+
+	const uint32_t heapAllocations = s_Metrics.TotalAllocated - allocationsBefore;
+
+	EXPECT_EQ(heapAllocations, 0u);
+	EXPECT_EQ(callCount, 1);
 }
 
 
