@@ -3,8 +3,6 @@
 #include "EventDispatcher/Events/WindowEvent.h"
 #include "EventDispatcher/Events/MouseEvent.h"
 
-#define BIND_EVENT_FN(fn) std::bind(&fn, this, std::placeholders::_1)
-
 class NestedEvents : public Event
 {
 public:
@@ -35,8 +33,8 @@ protected:
 	void RouteEvent(Event& e)
 	{
 		EventDispatcher dispatcher(e);
-		dispatcher.DispatchEvent<WindowClosedEvent>(BIND_EVENT_FN(DispatcherTestFixture::OnWindowClosed));
-		dispatcher.DispatchEvent<MouseMovedEvent>(BIND_EVENT_FN(DispatcherTestFixture::OnMouseMoved));
+		dispatcher.DispatchEvent<WindowClosedEvent>([this](auto& e) { return OnWindowClosed(e); });
+		dispatcher.DispatchEvent<MouseMovedEvent>([this](auto& e) { return OnMouseMoved(e); });
 	}
 };
 

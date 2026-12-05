@@ -3,26 +3,42 @@
 #include "Events/Event.h"
 #include "Memory/EventAllocator.h"
 
+namespace Detail
+{
+	template<typename>
+	inline constexpr bool IsStdFunction = false;
+
+	template<typename Signature>
+	inline constexpr bool IsStdFunction<std::function<Signature>> = true;
+
+	// Returns true only for callables that are able to be "empty": function pointers and std::function.
+	template<typename F>
+	constexpr bool IsNullCallable(const F& func)
+	{
+		using Decayed = std::decay_t<F>;
+		if constexpr (std::is_pointer_v<Decayed> || IsStdFunction<Decayed>)
+			return func == nullptr;
+		else
+			return false;
+	}
+}
+
 class EventDispatcher
 {
-	template<typename T>
-	using EventFn = std::function<bool(T&)>;
 public:
 	EventDispatcher(Event& event) : m_Event(event) {}
 
-	template<typename T>
-	bool DispatchEvent(EventFn<T> func)
+	template<typename T, typename F>
+	bool DispatchEvent(F&& func)
 	{
-		assert(func && "Cannot dispatch to an empty std::function!");
-		if (m_Event.Handled) return false;
-
-		if (m_Event.GetEventType() == T::GetStaticType())
-		{
-			m_Event.Handled |= func(static_cast<T&>(m_Event));
-			return true;
-		}
-		return false;
+		static_assert(std::is_invocable_r_v<bool, F&, T&>, "Event handler must be callable as bool(T&)");
+		assert(!Detail::IsNullCallable(func) && "Cannot dispatch to an empty callable!");
+		if (m_Event.Handled || m_Event.GetEventType() != T::GetStaticType())
+			return false;
+		m_Event.Handled |= std::invoke(std::forward<F>(func), static_cast<T&>(m_Event));
+		return true;
 	}
+
 protected:
 	Event& m_Event;
 };
@@ -55,8 +71,11 @@ public:
 		m_Buffers[m_WriteIndex].push_back(std::move(event));// Push the queued event into the active write buffer.
 	}
 
-	void ExecuteQueuedEvents(std::function<void(Event&)> eventHandler)
+	template<typename F>
+	void ExecuteQueuedEvents(F&& eventHandler)
 	{
+		static_assert(std::is_invocable_v<F&, Event&>, "Queue handler must be callable as void(Event&)");
+		assert(!Detail::IsNullCallable(eventHandler) && "Cannot execute queued events with an empty callable!");
 		assert(std::this_thread::get_id() == m_MainThreadId && "Only the main thread can execute events!");
 		int readIndex = m_WriteIndex;
 
@@ -70,7 +89,7 @@ public:
 
 		for (auto& event : m_Buffers[readIndex])
 		{
-			eventHandler(*event);
+			std::invoke(eventHandler, *event);
 		}
 
 		// Ensure the read buffer is cleared after processing to avoid memory leaks and prepare for the next cycle.
