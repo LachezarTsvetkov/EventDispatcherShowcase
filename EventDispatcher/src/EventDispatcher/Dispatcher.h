@@ -3,6 +3,8 @@
 #include "Events/Event.h"
 #include "Memory/EventAllocator.h"
 
+#include <atomic>
+
 namespace Detail
 {
 	template<typename>
@@ -57,19 +59,35 @@ public:
 
 	~EventQueue() = default;
 
+	// Queues an event to be executed on the next ExecuteQueuedEvents call. In case the frame's event capacity or
+	// memory budget is used up, the event is dropped and counted instead of reallocating or crashing.
+	// Returns whether the event was queued.
 	template<typename T, typename... Args>
-	void QueueEvent(Args&&... args)
+	bool QueueEvent(Args&&... args)
 	{
 		std::lock_guard<std::mutex> lock(m_QueueMutex);
-		LinearAllocator& writeAllocator = m_Allocators[m_WriteIndex];
+		std::vector<EventPtr>& writeBuffer = m_Buffers[m_WriteIndex];
 
-		// Construct the event in the active write buffer using the custom allocator;l
-		EventPtr event = EventFactory::Create<T>(writeAllocator, std::forward<Args>(args)...);
-		assert(event != nullptr && "Event Queue allocator out of memory!");
+		// Reserving the buffers up-front as pushing past their capacity would make the vector reallocate.
+		if (writeBuffer.size() == writeBuffer.capacity())
+		{
+			m_DroppedEvents.fetch_add(1, std::memory_order_relaxed);
+			return false;
+		}
 
+		// Construct the event in the active write buffer using the custom allocator.
+		EventPtr event = EventFactory::Create<T>(m_Allocators[m_WriteIndex], std::forward<Args>(args)...);
+		if (!event)
+		{
+			m_DroppedEvents.fetch_add(1, std::memory_order_relaxed);
+			return false;
+		}
 
-		m_Buffers[m_WriteIndex].push_back(std::move(event));// Push the queued event into the active write buffer.
+		writeBuffer.push_back(std::move(event));
+		return true;
 	}
+
+	size_t GetDroppedEventCount() const { return m_DroppedEvents.load(std::memory_order_relaxed); }
 
 	template<typename F>
 	void ExecuteQueuedEvents(F&& eventHandler)
@@ -102,4 +120,5 @@ protected:
 	int m_WriteIndex = 0;
 	std::mutex m_QueueMutex;
 	std::thread::id m_MainThreadId;
+	std::atomic<size_t> m_DroppedEvents = 0;
 };

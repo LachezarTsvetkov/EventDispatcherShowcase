@@ -78,6 +78,31 @@ TEST_F(EventQueueTestFixture, ZeroHeapAllocationDuringFrame)
 }
 
 
+TEST_F(EventQueueTestFixture, EventCapacityExhaustionDropsWithoutAllocating)
+{
+	// Room for only 2 events per frame
+	EventQueue smallQueue(2 * 1024 * 1024, 2);
+
+	const uint32_t allocationsBefore = s_Metrics.TotalAllocated;
+
+	const bool firstQueued = smallQueue.QueueEvent<MouseMovedEvent>(1, 1);
+	const bool secondQueued = smallQueue.QueueEvent<MouseMovedEvent>(2, 2);
+	const bool thirdQueued = smallQueue.QueueEvent<MouseMovedEvent>(3, 3); // Over capacity: must be dropped, not reallocated
+
+	const uint32_t heapAllocations = s_Metrics.TotalAllocated - allocationsBefore;
+
+	EXPECT_TRUE(firstQueued);
+	EXPECT_TRUE(secondQueued);
+	EXPECT_FALSE(thirdQueued);
+	EXPECT_EQ(smallQueue.GetDroppedEventCount(), 1u);
+	EXPECT_EQ(heapAllocations, 0u);
+
+	int executedEvents = 0;
+	smallQueue.ExecuteQueuedEvents([&executedEvents](Event& e) { executedEvents++; });
+
+	EXPECT_EQ(executedEvents, 2);
+}
+
 TEST_F(EventQueueTestFixture, MultithreadedConcurrencyTest)
 {
 	const int THREAD_COUNT = 4;

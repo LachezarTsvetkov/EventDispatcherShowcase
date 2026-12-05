@@ -117,9 +117,12 @@ TEST_F(AdvancedQueueTest, HighVolumeStressTest)
 	const int EVENT_COUNT = 10000;
 	int executionCount = 0;
 
+	// The queue must be sized for the whole burst - an undersized queue drops the excess events
+	EventQueue stressQueue(2 * 1024 * 1024, EVENT_COUNT);
+
 	for (int i = 0; i < EVENT_COUNT; i++)
 	{
-		queue.QueueEvent<MouseMovedEvent>(i, i);
+		stressQueue.QueueEvent<MouseMovedEvent>(i, i);
 	}
 
 	WindowClosedEvent syncEvent;
@@ -131,23 +134,26 @@ TEST_F(AdvancedQueueTest, HighVolumeStressTest)
 		syncEvent.Handled = false; // We have to reset the flag so the next loop iteration can process it again
 	}
 
-	queue.ExecuteQueuedEvents([&executionCount](Event& e) {
+	stressQueue.ExecuteQueuedEvents([&executionCount](Event& e) {
 		executionCount++;
 		});
 
 	EXPECT_EQ(executionCount, EVENT_COUNT);
+	EXPECT_EQ(stressQueue.GetDroppedEventCount(), 0u);
 }
 
-using QueueDeathTest = AdvancedQueueTest;
-
-TEST_F(QueueDeathTest, AllocatorOutOfMemoryRejection)
+TEST_F(AdvancedQueueTest, AllocatorExhaustionDropsEvent)
 {
-	// Initialize a queue with a tiny 8-byte capacity for its allocators
+	// An 8-byte arena cannot hold a MouseMovedEvent, so the allocation fails and the event must be dropped
 	EventQueue tinyQueue(8);
 
-	EXPECT_DEATH({
-		tinyQueue.QueueEvent<MouseMovedEvent>(150, 250);
-		}, "Event Queue allocator out of memory!");
+	EXPECT_FALSE(tinyQueue.QueueEvent<MouseMovedEvent>(150, 250));
+	EXPECT_EQ(tinyQueue.GetDroppedEventCount(), 1u);
+
+	int executedEvents = 0;
+	tinyQueue.ExecuteQueuedEvents([&executedEvents](Event& e) { executedEvents++; });
+
+	EXPECT_EQ(executedEvents, 0);
 }
 
 TEST(LinearAllocatorTest, ReturnsNullWhenExhausted)
