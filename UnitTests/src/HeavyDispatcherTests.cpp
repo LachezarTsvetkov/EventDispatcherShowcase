@@ -147,5 +147,20 @@ TEST_F(QueueDeathTest, AllocatorOutOfMemoryRejection)
 
 	EXPECT_DEATH({
 		tinyQueue.QueueEvent<MouseMovedEvent>(150, 250);
-		}, "Allocation exceeds buffer size! Increase capacity.");
+		}, "Event Queue allocator out of memory!");
+}
+
+TEST(LinearAllocatorTest, ReturnsNullWhenExhausted)
+{
+	LinearAllocator allocator(8);
+
+	// The first allocation fills the arena exactly...
+	EXPECT_NE(allocator.Allocate(8, 1), nullptr);
+	// ...so any further request must be refused without asserting.
+	EXPECT_EQ(allocator.Allocate(1, 1), nullptr);
+	EXPECT_EQ(allocator.GetUsedMemory(), 8u);
+
+	// After a reset the whole arena is available again.
+	allocator.Reset();
+	EXPECT_NE(allocator.Allocate(8, 1), nullptr);
 }

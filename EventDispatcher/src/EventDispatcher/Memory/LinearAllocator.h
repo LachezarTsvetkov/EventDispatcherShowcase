@@ -30,10 +30,10 @@ class LinearAllocator
 			padding = alignment - (currentAddress % alignment);
 		}
 
-		// Check if we have enough space in the buffer for the requested size and padding
+		// Running out of space is not treated as an error here: the allocator only reports it by returning nullptr.
+		// What should happen next (drop the request, grow, log, crash) is a policy decision that belongs to the caller.
 		if (m_Offset + padding + size > m_capacity)
 		{
-			assert(false && "Allocation exceeds buffer size! Increase capacity.");
 			return nullptr;
 		}
 
