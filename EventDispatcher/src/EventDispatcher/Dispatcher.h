@@ -68,7 +68,7 @@ public:
 		std::lock_guard<std::mutex> lock(m_QueueMutex);
 		std::vector<EventPtr>& writeBuffer = m_Buffers[m_WriteIndex];
 
-		// Reserving the buffers up-front as pushing past their capacity would make the vector reallocate.
+		// The buffers are reserved up-front, and pushing past their capacity would make the vector reallocate.
 		if (writeBuffer.size() == writeBuffer.capacity())
 		{
 			m_DroppedEvents.fetch_add(1, std::memory_order_relaxed);
